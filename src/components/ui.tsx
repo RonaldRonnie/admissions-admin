@@ -4,10 +4,10 @@ import type { Tone } from "../lib/format";
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-700 text-white hover:bg-brand-600 disabled:bg-brand-700/50",
-  secondary: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400",
+  primary: "bg-brand-700 text-white shadow-sm shadow-brand-900/20 hover:bg-brand-600 disabled:bg-brand-700/50",
+  secondary: "border border-slate-300/80 bg-white/75 text-slate-700 backdrop-blur hover:bg-white disabled:text-slate-400",
   danger: "bg-red-700 text-white hover:bg-red-600 disabled:bg-red-700/50",
-  ghost: "text-slate-600 hover:bg-slate-100 disabled:text-slate-300",
+  ghost: "text-slate-600 hover:bg-white/70 disabled:text-slate-300",
 };
 
 export function Button({
@@ -25,7 +25,7 @@ export function Button({
       type="button"
       {...rest}
       disabled={disabled || busy}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed ${sizing} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed ${sizing} ${VARIANTS[variant]} ${className}`}
     >
       {busy && <Spinner className="h-3.5 w-3.5" />}
       {children}
@@ -53,7 +53,7 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 export function ErrorBanner({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const message = error instanceof Error ? error.message : String(error);
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-800">
       <span>{message}</span>
       {onRetry && (
         <Button size="sm" onClick={onRetry}>
@@ -189,18 +189,18 @@ export function Modal({
         e.preventDefault();
         onClose();
       }}
-      className={`m-auto w-[calc(100%-2rem)] rounded-lg bg-white p-0 shadow-xl backdrop:bg-slate-900/40 ${wide ? "max-w-4xl" : "max-w-lg"}`}
+      className={`m-auto w-[calc(100%-2rem)] rounded-2xl border border-white/70 bg-white/90 p-0 shadow-2xl backdrop-blur-xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm ${wide ? "max-w-4xl" : "max-w-lg"}`}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+          <div className="flex items-center justify-between border-b border-slate-200/70 px-5 py-3">
             <h2 className="text-base font-semibold">{title}</h2>
             <button onClick={onClose} className="rounded p-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
               ✕
             </button>
           </div>
           <div className="overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}
+          {footer && <div className="flex justify-end gap-2 border-t border-slate-200/70 px-5 py-3">{footer}</div>}
         </div>
       )}
     </dialog>

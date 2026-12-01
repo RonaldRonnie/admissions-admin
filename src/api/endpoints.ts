@@ -1,6 +1,11 @@
 import { request, requestData, requestText } from "./client";
 import type {
   AdminHealth,
+  AdmissionsAnalytics,
+  AdmissionsDashboardStats,
+  Application,
+  EnrollmentStatistics,
+  StudentStatistics,
   AuditLog,
   AcademicYear,
   AuthenticationResponse,
@@ -206,3 +211,34 @@ export const getReportCsv = (report: string, search: string, filters: Record<str
 
 /** 200 when PostgreSQL answers, 503 (an ApiError carrying the same body's message) when it doesn't. */
 export const databaseHealth = () => request<DatabaseHealth>("/internal/health/database");
+
+// ---- Analytics ----
+
+export const getAdmissionsStats = () => requestData<AdmissionsDashboardStats>("/admissions-officer/dashboard/stats");
+export const getAdmissionsAnalytics = () => requestData<AdmissionsAnalytics>("/admissions-officer/analytics");
+/** Newest first by submission; the API caps limit at 100 per page. */
+export const listApplicationsReport = (page: number, limit: number) =>
+  request<PaginatedResponse<Application[]>>("/admissions-officer/applications/report", { query: { page, limit } });
+export const getStudentStatistics = () => requestData<StudentStatistics>("/students/statistics");
+export const getEnrollmentStatistics = () => requestData<EnrollmentStatistics>("/enrollments/statistics");
+
+/**
+ * Reads up to `maxRows` rows of a paginated list, newest first: page 1, then the rest in
+ * parallel. `total` is the full count the API reports, so callers can say "500 of 2,431".
+ */
+export async function fetchPages<T>(
+  load: (page: number, limit: number) => Promise<PaginatedResponse<T[]>>,
+  maxRows: number,
+  pageSize: number,
+): Promise<{ rows: T[]; total: number }> {
+  const first = await load(1, pageSize);
+  const pagination = first.meta?.pagination;
+  const total = pagination?.total ?? first.data.length;
+  const pages = Math.min(pagination?.totalPages ?? 1, Math.ceil(maxRows / pageSize));
+  const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => load(i + 2, pageSize)));
+  const rows = [first, ...rest].flatMap((r) => r.data).slice(0, maxRows);
+  return { rows, total };
+}
+
+export const sampleApplications = () => fetchPages(listApplicationsReport, 500, 100);
+export const sampleAuditLogs = () => fetchPages((page, limit) => listAuditLogs(page, limit), 400, 200);

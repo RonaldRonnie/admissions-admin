@@ -33,7 +33,7 @@ export function TableCard<T>({
 }) {
   return (
     <div className="card">
-      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4">{toolbar}</div>}
+      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-slate-200/70 p-4">{toolbar}</div>}
       {loading ? (
         <Loading />
       ) : error ? (
@@ -44,8 +44,8 @@ export function TableCard<T>({
         typeof empty === "string" ? <EmptyState title={empty} /> : empty
       ) : (
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+          <table className="min-w-full divide-y divide-slate-200/70">
+            <thead className="bg-white/45">
               <tr>
                 {columns.map((c) => (
                   <th key={c.header} className={`th ${c.className ?? ""}`}>
@@ -54,7 +54,7 @@ export function TableCard<T>({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/50">
               {rows.map((row) => (
                 <tr key={rowKey(row)} className={rowClassName?.(row)}>
                   {columns.map((c) => (
@@ -69,7 +69,7 @@ export function TableCard<T>({
         </div>
       )}
       {footer && !loading && !error && rows.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600">{footer}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 px-4 py-3 text-sm text-slate-600">{footer}</div>
       )}
     </div>
   );
@@ -83,10 +83,10 @@ export function Pager({ page, pages, total, onPage }: { page: number; pages: num
         {total} {total === 1 ? "record" : "records"} · page {page} of {Math.max(1, pages)}
       </span>
       <span className="flex gap-2">
-        <button className="rounded border border-slate-300 px-2.5 py-1 text-xs disabled:opacity-40" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <button className="rounded-lg border border-slate-300/80 bg-white/70 px-2.5 py-1 text-xs hover:bg-white disabled:opacity-40" disabled={page <= 1} onClick={() => onPage(page - 1)}>
           Previous
         </button>
-        <button className="rounded border border-slate-300 px-2.5 py-1 text-xs disabled:opacity-40" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+        <button className="rounded-lg border border-slate-300/80 bg-white/70 px-2.5 py-1 text-xs hover:bg-white disabled:opacity-40" disabled={page >= pages} onClick={() => onPage(page + 1)}>
           Next
         </button>
       </span>

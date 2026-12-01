@@ -1,0 +1,81 @@
+# =============================================================================
+# Monitoring for the Admissions Core API: Prometheus + Grafana, plus a blackbox
+# exporter (uptime probes) and a PostgreSQL exporter. See README.md.
+#
+#   cp .env.example .env        # set GRAFANA_ADMIN_PASSWORD and POSTGRES_EXPORTER_DSN
+#   docker compose up -d        # Grafana on http://localhost:3000
+#
+# Then set VITE_GRAFANA_URL=http://localhost:3000 for the admin console, and its
+# Monitoring page embeds the dashboards provisioned from grafana/dashboards/.
+# =============================================================================
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: admissions-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      # Bound to localhost: Grafana reaches Prometheus on the compose network.
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    extra_hosts:
+      # Lets targets say host.docker.internal for an API running on this machine (Linux too).
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: admissions-blackbox
+    command: --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ./blackbox:/etc/blackbox:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: admissions-postgres-exporter
+    environment:
+      # postgresql://user:password@host:5432/admissions_db?sslmode=disable (or require on Render)
+      DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DSN:-postgresql://admissions:admissions@host.docker.internal:5432/admissions_db?sslmode=disable}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: admissions-grafana
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000}
+      GF_USERS_DEFAULT_THEME: light
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/admissions-overview.json
+      # The admin console embeds the dashboards in an iframe. Anonymous viewers can only look,
+      # never edit; keep Grafana on a private network or behind your SSO proxy (README.md).
+      GF_SECURITY_ALLOW_EMBEDDING: ${GRAFANA_ALLOW_EMBEDDING:-true}
+      GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_ANONYMOUS_VIEWERS:-true}
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

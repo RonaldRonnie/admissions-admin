@@ -8,6 +8,18 @@ export default defineConfig({
   // the build working there (or anywhere else) without hard-coding the repository name.
   base: "./",
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Vendor code changes far less often than the console; separate chunks stay cached
+        // across deploys, and no single file crosses Vite's size warning.
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
+          charts: ["recharts"],
+        },
+      },
+    },
+  },
   server: {
     // The API's dev-profile CORS defaults already allow http://localhost:5173.
     port: 5173,

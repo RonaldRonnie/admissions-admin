@@ -18,6 +18,8 @@ import { CoursesPage } from "./pages/org/CoursesPage";
 import { CourseUnitsPage } from "./pages/org/CourseUnitsPage";
 import { DepartmentsPage } from "./pages/org/DepartmentsPage";
 import { SchoolsPage } from "./pages/org/SchoolsPage";
+import { AnalyticsPage } from "./pages/oversight/AnalyticsPage";
+import { MonitoringPage } from "./pages/oversight/MonitoringPage";
 import { ReportsPage } from "./pages/oversight/ReportsPage";
 import { SystemHealthPage } from "./pages/oversight/SystemHealthPage";
 import { ClassroomsPage } from "./pages/reference/ClassroomsPage";
@@ -46,6 +48,8 @@ export function App() {
           }
         >
           <Route index element={<DashboardPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="monitoring" element={<MonitoringPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="users/:id/access" element={<UserAccessPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
