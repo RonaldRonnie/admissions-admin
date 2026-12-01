@@ -6,17 +6,17 @@ global:
 
 scrape_configs:
   # Spring Boot Actuator's Prometheus endpoint: JVM, HTTP requests, HikariCP, logback.
-  # Needs micrometer-registry-prometheus in the API and the endpoint exposed (README.md).
+  # The API lets this scraper in with HTTP Basic when its METRICS_SCRAPE_PASSWORD is set; put
+  # the same value in prometheus/secrets/metrics-password (git-ignored). See README.md.
   - job_name: admissions-api
     metrics_path: /actuator/prometheus
+    # For an https:// API (Render, behind an ingress), add:  scheme: https
+    basic_auth:
+      username: prometheus
+      password_file: /etc/prometheus/secrets/metrics-password
     file_sd_configs:
       - files: [/etc/prometheus/targets/api.yml]
         refresh_interval: 1m
-    # If the API keeps /actuator/prometheus behind a token instead of a private port, uncomment
-    # and put the token in prometheus/secrets/api-token (not committed):
-    # authorization:
-    #   type: Bearer
-    #   credentials_file: /etc/prometheus/secrets/api-token
 
   # Uptime and response time from outside the API, no API changes needed.
   - job_name: blackbox-http

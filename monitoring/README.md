@@ -42,37 +42,27 @@ variable for GitHub Pages) and restart or rebuild it.
 
 Prometheus re-reads the target files every minute, so you don't need to restart it.
 
-## The change the API needs for its own metrics
+## Let Prometheus read the API's metrics
 
-The probes and the database dashboard work as they are. The HTTP, JVM and connection-pool panels
-stay empty, and *API scrape* reads DOWN, until the API publishes Prometheus metrics. That is a
-change in the **Admissions-Core** repository:
+Admissions-Core publishes `/actuator/prometheus` (Micrometer's Prometheus registry, with a latency
+histogram for the p95 panels). Only ADMIN users can read it until you give the scraper its own
+credential:
 
-1. Add the registry to `pom.xml`:
+1. Pick a password of 16 characters or more, e.g. `openssl rand -base64 24`.
+2. Set it on the API as `METRICS_SCRAPE_PASSWORD` (Render environment, `.env`, or the Kubernetes
+   secret) and restart the API.
+3. Put the same value in `prometheus/secrets/metrics-password` here. The folder is git-ignored.
 
-   ```xml
-   <dependency>
-       <groupId>io.micrometer</groupId>
-       <artifactId>micrometer-registry-prometheus</artifactId>
-   </dependency>
+   ```bash
+   printf '%s' 'the-password' > prometheus/secrets/metrics-password
    ```
 
-2. Expose the endpoint, and record the latency histogram the p95 panels need
-   (`application-prod.properties`, and the base file for local runs):
+Prometheus sends it as HTTP Basic, user `prometheus`. It opens `/actuator/prometheus` and nothing
+else; the rest of `/actuator` stays ADMIN-only. For an API on HTTPS, add `scheme: https` to the
+`admissions-api` job in `prometheus/prometheus.yml`.
 
-   ```properties
-   management.endpoints.web.exposure.include=health,info,prometheus
-   management.metrics.distribution.percentiles-histogram.http.server.requests=true
-   management.metrics.tags.application=admissions-core
-   ```
-
-3. Let Prometheus in without making the metrics public. `SecurityConfig` requires the ADMIN role
-   for `/actuator/**`, and Prometheus can't sign in with a JWT that expires. Pick one:
-   - **Private management port (recommended).** Set `management.server.port=8081`, don't publish
-     that port outside the Docker or Kubernetes network, permit `/actuator/prometheus` in
-     `SecurityConfig`, and put `admissions-core:8081` in `targets/api.yml`.
-   - **Block it at the edge.** Permit `/actuator/prometheus` in `SecurityConfig` and have the
-     ingress or reverse proxy refuse that path from the internet.
+Until this is done, the probes and the database dashboard still work, but the HTTP, JVM and
+connection-pool panels stay empty and *API scrape* reads DOWN.
 
 ## Embedding in the console, and who can see it
 

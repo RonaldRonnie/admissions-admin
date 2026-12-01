@@ -83,7 +83,7 @@ If sign-in says it "cannot reach the API", this is almost always the cause.
 `monitoring/` holds a Docker Compose stack with Prometheus, Grafana, a blackbox exporter for uptime
 probes and a PostgreSQL exporter, with two provisioned dashboards: *System overview* (availability,
 HTTP traffic, JVM, connection pool) and *Database*. See [monitoring/README.md](monitoring/README.md),
-including the small change the API needs before its own metrics appear.
+including setting `METRICS_SCRAPE_PASSWORD` so Prometheus can read the API's own metrics.
 
 ```bash
 cd monitoring && cp .env.example .env && docker compose up -d     # Grafana on :3000

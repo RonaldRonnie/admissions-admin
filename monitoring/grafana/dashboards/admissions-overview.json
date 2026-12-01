@@ -63,7 +63,7 @@
     {
       "type": "stat",
       "title": "API scrape",
-      "description": "Prometheus can read /actuator/prometheus. DOWN with probes UP usually means the endpoint isn't exposed yet (README.md).",
+      "description": "Prometheus can read /actuator/prometheus. DOWN with probes UP usually means METRICS_SCRAPE_PASSWORD is missing or differs between the API and prometheus/secrets/metrics-password (README.md).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -765,7 +765,7 @@
     {
       "type": "stat",
       "title": "p95 latency",
-      "description": "Needs percentiles-histogram enabled for http.server.requests (README.md).",
+      "description": "From the http.server.requests histogram the API records.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
