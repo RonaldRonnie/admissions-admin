@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { apiBaseUrl } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { GraduationCap } from "lucide-react";
 import { Button, ErrorBanner, Field } from "../components/ui";
 
 export function LoginPage() {
@@ -30,13 +31,18 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-brand-900 px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 text-center text-white">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-brand-950 via-brand-900 to-slate-900 px-4">
+      <div className="pointer-events-none absolute -top-32 -left-24 h-96 w-96 rounded-full bg-brand-500/30 blur-3xl" aria-hidden="true" />
+      <div className="pointer-events-none absolute -right-24 -bottom-32 h-96 w-96 rounded-full bg-indigo-500/25 blur-3xl" aria-hidden="true" />
+      <div className="relative w-full max-w-sm">
+        <div className="mb-6 flex flex-col items-center text-center text-white">
+          <span className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white text-brand-700 shadow-xl">
+            <GraduationCap className="h-8 w-8" aria-hidden="true" />
+          </span>
           <p className="text-xs font-medium tracking-wider text-slate-300 uppercase">Bugema University</p>
           <h1 className="text-2xl font-semibold">Admissions Admin</h1>
         </div>
-        <form onSubmit={submit} className="card space-y-4 p-6">
+        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-white/30 bg-white/85 p-6 shadow-2xl backdrop-blur-xl">
           {!apiBaseUrl() && (
             <ErrorBanner error="This build has no API address. Set VITE_API_BASE_URL (or the API_BASE_URL repository variable) and rebuild." />
           )}

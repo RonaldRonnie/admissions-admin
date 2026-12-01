@@ -1,0 +1,12 @@
+# URLs the blackbox exporter checks every scrape. Each becomes one row on the dashboard.
+# /api/public/health answers anonymously in every profile; /actuator/health/readiness also
+# covers the database, but only exists with the prod profile's probes enabled.
+- targets:
+    - http://host.docker.internal:8080/api/public/health
+  labels:
+    check: api
+    env: local
+# - targets: ["https://your-api.onrender.com/actuator/health/readiness"]
+#   labels: { check: readiness, env: production }
+# - targets: ["https://<owner>.github.io/admissions-admin/"]
+#   labels: { check: console, env: production }

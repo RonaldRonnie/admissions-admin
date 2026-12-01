@@ -5,6 +5,7 @@ import { ApiError } from "./api/client";
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { ToastProvider } from "./components/Toast";
+import { AccentProvider, applyAccent, readAccent } from "./lib/accentContext";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -18,13 +19,18 @@ const queryClient = new QueryClient({
   },
 });
 
+// Paint the saved accent before React mounts, so a violet console never flashes teal.
+applyAccent(readAccent());
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
+        <AccentProvider>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </AccentProvider>
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

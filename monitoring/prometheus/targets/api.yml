@@ -1,0 +1,5 @@
+# host:port of the Admissions Core API (or its management port, see README.md).
+- targets: ["host.docker.internal:8080"]
+  labels:
+    service: admissions-api
+    env: local

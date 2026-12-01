@@ -5,6 +5,7 @@
 #   2. Settings -> Secrets and variables -> Actions -> Variables -> New repository variable:
 #        API_BASE_URL = https://<your-api-host>/api
 #      (a variable, not a secret: it ends up in the published JavaScript either way).
+#      Optionally GRAFANA_URL = https://<your-grafana-host> to embed the monitoring dashboards.
 #
 # The site is then served at https://<owner>.github.io/<repo>/, and that origin
 # (https://<owner>.github.io, no path) must be in the API's ALLOWED_ORIGINS.
@@ -43,6 +44,7 @@ jobs:
       - name: Build
         env:
           VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          VITE_GRAFANA_URL: ${{ vars.GRAFANA_URL }}
         # Without it the site still publishes, and its sign-in page says no API is configured;
         # set the variable and re-run this workflow to point it at the API.
         run: |

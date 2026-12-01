@@ -382,3 +382,85 @@ export interface DatabaseHealth {
   status: string;
   details: Record<string, unknown>;
 }
+
+// ---- Admissions analytics (AdmissionsOfficerController, StudentController, EnrollmentController) ----
+
+/** ApplicationStatus, in lifecycle order: the order the pipeline chart reads in. */
+export const APPLICATION_STATUSES = [
+  "DRAFT",
+  "PENDING_PAYMENT",
+  "SUBMITTED",
+  "UNDER_REVIEW",
+  "WAITLISTED",
+  "PROVISIONAL",
+  "ACCEPTED",
+  "REJECTED",
+  "CANCELLED",
+] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+/** ApplicationStatus#getDisplayName. */
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  DRAFT: "Draft",
+  PENDING_PAYMENT: "Pending payment",
+  SUBMITTED: "Submitted",
+  UNDER_REVIEW: "Under review",
+  WAITLISTED: "Waitlisted",
+  PROVISIONAL: "Provisionally admitted",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+};
+
+/** The parts of an Application the analytics read; the entity carries much more. */
+export interface Application {
+  id: string;
+  status: ApplicationStatus;
+  courseName?: string | null;
+  courseId?: string | null;
+  campusId?: string | null;
+  intakeId?: string | null;
+  studyMode?: string | null;
+  entryType?: string | null;
+  levelOfStudy?: string | null;
+  howDidYouKnow?: string | null;
+  createdAt?: ApiDateTime;
+  submittedAt?: ApiDateTime;
+  decisionAt?: ApiDateTime;
+}
+
+/** ApplicationService#getDashboardStats. totalApplications excludes drafts. */
+export interface AdmissionsDashboardStats {
+  totalApplications: number;
+  pendingReview: number;
+  underReview: number;
+  approved: number;
+  rejected: number;
+  approvedToday: number;
+  rejectedToday: number;
+}
+
+/** ApplicationService#getAnalytics. conversionRatePercent = accepted / (accepted + rejected). */
+export interface AdmissionsAnalytics {
+  totalApplications: number;
+  byStatus: Partial<Record<ApplicationStatus, number>>;
+  conversionRatePercent: number;
+}
+
+/** StudentService#getStatistics (academic status counts). */
+export interface StudentStatistics {
+  total: number;
+  active: number;
+  graduated: number;
+  withdrawn: number;
+  suspended: number;
+}
+
+/** EnrollmentService#getStatistics. */
+export interface EnrollmentStatistics {
+  total: number;
+  active: number;
+  completed: number;
+  withdrawn: number;
+  pending: number;
+}
