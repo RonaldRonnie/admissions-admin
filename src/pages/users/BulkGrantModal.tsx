@@ -5,6 +5,7 @@ import type { GrantSet, User } from "../../api/types";
 import { EMPTY_GRANTS, GrantsEditor } from "../../components/GrantsEditor";
 import { Button, ErrorBanner, Loading, Modal } from "../../components/ui";
 import { useToast } from "../../components/Toast";
+import { useIsSuperAdmin } from "../../lib/queries";
 
 export function BulkGrantModal({
   users,
@@ -23,6 +24,7 @@ export function BulkGrantModal({
   const [mode, setMode] = useState<"ADD" | "REPLACE">("ADD");
   const catalog = useQuery({ queryKey: ["catalog"], queryFn: () => getCatalog(), enabled: open });
   const templates = useQuery({ queryKey: ["role-templates"], queryFn: listRoleTemplates, enabled: open });
+  const me = useIsSuperAdmin();
 
   // The API rejects the whole batch if any target isn't an ADMIN-role account and admin scope is requested.
   const allAdmins = users.every((u) => u.role === "ADMIN");
@@ -76,6 +78,12 @@ export function BulkGrantModal({
             </span>
           </label>
         </fieldset>
+        {!me.isSuperAdmin && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            If the selection includes the super admin, the API refuses the whole batch unless their access ends up as it was: only the super
+            admin can change it.
+          </p>
+        )}
         {catalog.isLoading || templates.isLoading ? (
           <Loading />
         ) : catalog.error || templates.error ? (
@@ -88,6 +96,8 @@ export function BulkGrantModal({
             onChange={setGrants}
             allowAdminScope={allAdmins}
             allowStudentScope={users.length > 0 && users.every((u) => u.role === "STUDENT")}
+            // Handing out the super admin is one person at a time, on their Access page.
+            superAdminLock={me.isSuperAdmin ? "Grant it on one person's Access page." : "Only the super admin can grant or remove this."}
           />
         )}
       </div>

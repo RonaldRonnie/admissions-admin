@@ -28,6 +28,7 @@ function actionTone(action: string): Tone {
   if (/REJECTED|SUSPENDED|DEACTIVATED/.test(action)) return "red";
   if (/APPROVED|REACTIVATED|CREATED/.test(action)) return "green";
   if (/ACCESS|PASSWORD/.test(action)) return "amber";
+  if (action.startsWith("INSTITUTION_")) return "blue";
   return "gray";
 }
 

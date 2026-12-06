@@ -30,7 +30,24 @@ export function scopeAllows(key: string, role: UserRole | undefined): boolean {
   return true;
 }
 
-function templatePermissions(templates: RoleTemplate[], key: string): string[] {
+/**
+ * Marks the super admin: an ADMIN account whose effective permissions include it
+ * (AccessGrantService.SUPER_ADMIN_PERMISSION). Only the super admin may grant or remove it, change
+ * a role template that carries it, or change the super admin's access or account; the API answers
+ * anyone else with 403 SUPER_ADMIN_REQUIRED.
+ */
+export const SUPER_ADMIN_PERMISSION = "admin:settings:manage";
+
+export function isSuperAdmin(effective: Iterable<string>, role: UserRole | undefined): boolean {
+  return role === "ADMIN" && [...effective].includes(SUPER_ADMIN_PERMISSION);
+}
+
+/** Whether a template with these keys and this parent carries the super admin (as templateGrantsSuperAdmin does). */
+export function templateCarriesSuperAdmin(templates: RoleTemplate[], permissionKeys: string[], parentKey?: string | null): boolean {
+  return permissionKeys.includes(SUPER_ADMIN_PERMISSION) || (!!parentKey && templatePermissions(templates, parentKey).includes(SUPER_ADMIN_PERMISSION));
+}
+
+export function templatePermissions(templates: RoleTemplate[], key: string): string[] {
   const byKey = new Map(templates.map((t) => [t.key, t]));
   const out: string[] = [];
   const seen = new Set<string>();
@@ -68,4 +85,31 @@ export function derivedRoles(effective: string[], role: UserRole | undefined): U
   return Object.entries(MODULE_ROLE_MAP)
     .filter(([module, derived]) => derived !== role && effective.some((k) => k.startsWith(`${module}:`)))
     .map(([, derived]) => derived);
+}
+
+/** Whether the direct grants (whole module minus exclusions, or an individual pick) hold this permission. */
+export function holdsDirectly(grants: GrantSet, permissionKey: string): boolean {
+  const moduleKey = permissionKey.split(":")[0];
+  return (grants.moduleKeys.includes(moduleKey) && !grants.excludedPermissionKeys.includes(permissionKey)) || grants.permissionKeys.includes(permissionKey);
+}
+
+/**
+ * Keeps one permission as it was (`on`) whatever else changed: ticking the whole Admin module as a
+ * plain admin must not hand out the super admin, and unticking it must not take it away.
+ */
+export function pinPermission(grants: GrantSet, permissionKey: string, on: boolean): GrantSet {
+  if (holdsDirectly(grants, permissionKey) === on) return grants;
+  const moduleKey = permissionKey.split(":")[0];
+  const viaModule = grants.moduleKeys.includes(moduleKey);
+  const without = (list: string[]) => list.filter((k) => k !== permissionKey);
+  if (on) {
+    return viaModule
+      ? { ...grants, excludedPermissionKeys: without(grants.excludedPermissionKeys) }
+      : { ...grants, permissionKeys: [...without(grants.permissionKeys), permissionKey] };
+  }
+  return {
+    ...grants,
+    permissionKeys: without(grants.permissionKeys),
+    excludedPermissionKeys: viaModule ? [...without(grants.excludedPermissionKeys), permissionKey] : grants.excludedPermissionKeys,
+  };
 }

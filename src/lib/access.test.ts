@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogModule, GrantSet, RoleTemplate } from "../api/types";
-import { computeEffective, derivedRoles, scopeAllows } from "./access";
+import { computeEffective, derivedRoles, holdsDirectly, isSuperAdmin, pinPermission, scopeAllows, SUPER_ADMIN_PERMISSION, templateCarriesSuperAdmin } from "./access";
 
 const perm = (moduleKey: string, name: string, group: CatalogModule["permissions"][number]["group"] = "REPORT") => ({
   key: `${moduleKey}:${name}`,
@@ -61,5 +61,46 @@ describe("scopeAllows", () => {
     expect(scopeAllows("admin", "LECTURER")).toBe(false);
     expect(scopeAllows("student", "STUDENT")).toBe(true);
     expect(scopeAllows("registrar:a", undefined)).toBe(true);
+  });
+});
+
+describe("super admin", () => {
+  const SUPER = SUPER_ADMIN_PERMISSION;
+
+  it("is an ADMIN holding admin:settings:manage", () => {
+    expect(isSuperAdmin([SUPER, "shared:profile"], "ADMIN")).toBe(true);
+    expect(isSuperAdmin(["admin:users"], "ADMIN")).toBe(false);
+    expect(isSuperAdmin([SUPER], "REGISTRAR")).toBe(false);
+  });
+
+  it("travels with a template itself or through its parent chain", () => {
+    const templates: RoleTemplate[] = [
+      { id: "1", key: "top", displayName: "Top", permissionKeys: [SUPER] },
+      { id: "2", key: "mid", displayName: "Mid", permissionKeys: [], parentKey: "top" },
+      { id: "3", key: "plain", displayName: "Plain", permissionKeys: ["admin:users"] },
+    ];
+    expect(templateCarriesSuperAdmin(templates, [SUPER], null)).toBe(true);
+    expect(templateCarriesSuperAdmin(templates, [], "mid")).toBe(true);
+    expect(templateCarriesSuperAdmin(templates, ["admin:users"], "plain")).toBe(false);
+  });
+
+  it("pins it off when a plain admin ticks the whole Admin module", () => {
+    const ticked = { ...none, moduleKeys: ["admin"] };
+    const pinned = pinPermission(ticked, SUPER, false);
+    expect(pinned.excludedPermissionKeys).toEqual([SUPER]);
+    expect(holdsDirectly(pinned, SUPER)).toBe(false);
+    expect(holdsDirectly(pinned, "admin:users")).toBe(true);
+  });
+
+  it("pins it on when the whole module that carried it is unticked", () => {
+    const pinned = pinPermission(none, SUPER, true);
+    expect(pinned.permissionKeys).toEqual([SUPER]);
+    expect(holdsDirectly(pinned, SUPER)).toBe(true);
+  });
+
+  it("leaves grants alone when the permission is already as pinned", () => {
+    const grants = { ...none, permissionKeys: [SUPER] };
+    expect(pinPermission(grants, SUPER, true)).toBe(grants);
+    expect(pinPermission(none, SUPER, false)).toBe(none);
   });
 });

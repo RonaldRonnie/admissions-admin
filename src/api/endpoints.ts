@@ -1,4 +1,4 @@
-import { request, requestData, requestText } from "./client";
+import { apiBaseUrl, request, requestData, requestText } from "./client";
 import type {
   AdminHealth,
   AdmissionsAnalytics,
@@ -21,6 +21,7 @@ import type {
   Examination,
   GrantSet,
   Intake,
+  InstitutionBranding,
   LeaderCandidate,
   LookupCategory,
   LookupValue,
@@ -47,6 +48,17 @@ export const adminHealth = () => request<AdminHealth>("/admin/health");
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   requestData<void>("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } });
+
+// ---- Institution (PublicInstitutionController, /api/public/institution) ----
+
+/** The super admin's branding, or null while nothing is saved. Public: works before sign-in. */
+export const getInstitution = () => requestData<InstitutionBranding | null>("/public/institution", { auth: false });
+
+/**
+ * The logo as an <img> src. `v` is the branding's version: the API caches the logo for five
+ * minutes, and a new version is a new URL, so a replaced logo shows at once.
+ */
+export const institutionLogoUrl = (version: number) => `${apiBaseUrl()}/public/institution/logo?v=${version}`;
 
 // ---- Users (AdminController, /api/admin/users) ----
 

@@ -1,4 +1,4 @@
-import type { ApiDateTime } from "../api/types";
+import { APPLICATION_CHANNEL_LABELS, type ApiDateTime, type Application } from "../api/types";
 import { toDate } from "./format";
 
 export interface Bucket {
@@ -136,4 +136,12 @@ export function windowChange(values: ApiDateTime[], days: number, now = new Date
     else if (t > end - 2 * span) previous += 1;
   }
   return { current, previous, delta: current - previous };
+}
+
+/**
+ * Applications by how they came in. Those from before the API recorded it (V17) all came through
+ * the online form, as the migration itself assumes.
+ */
+export function byIntakeChannel(applications: Pick<Application, "channel">[]): Slice[] {
+  return countBy(applications, (a) => APPLICATION_CHANNEL_LABELS[a.channel ?? "ONLINE"] ?? a.channel);
 }

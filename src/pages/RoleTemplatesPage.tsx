@@ -3,9 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRoleTemplate, deleteRoleTemplate, getCatalog, listRoleTemplates, updateRoleTemplate } from "../api/endpoints";
 import type { CatalogModule, RoleTemplate } from "../api/types";
 import { PermissionPicker } from "../components/PermissionPicker";
-import { Button, ConfirmDialog, EmptyState, ErrorBanner, Field, Loading, Modal, PageHeader } from "../components/ui";
+import { Badge, Button, ConfirmDialog, EmptyState, ErrorBanner, Field, Loading, Modal, PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
+import { SUPER_ADMIN_PERMISSION, templateCarriesSuperAdmin } from "../lib/access";
 import { formatDateTime } from "../lib/format";
+import { useIsSuperAdmin } from "../lib/queries";
+
+const SUPER_ADMIN_ONLY = "Only the super admin can put this in a template, or change a template that has it.";
 
 const KEY_RULE = /^[a-z0-9]+(?:[-_.][a-z0-9]+)*$/;
 
@@ -14,11 +18,14 @@ function TemplateForm({
   templates,
   catalog,
   onClose,
+  isSuperAdmin,
 }: {
   template: RoleTemplate | null;
   templates: RoleTemplate[];
   catalog: CatalogModule[];
   onClose: () => void;
+  /** A plain admin can't add admin:settings:manage, directly or by inheriting it (the API answers 403). */
+  isSuperAdmin: boolean;
 }) {
   const creating = template === null;
   const queryClient = useQueryClient();
@@ -97,18 +104,27 @@ function TemplateForm({
                 <option value="">No parent</option>
                 {templates
                   .filter((t) => t.key !== key)
-                  .map((t) => (
-                    <option key={t.key} value={t.key}>
-                      {t.displayName}
-                    </option>
-                  ))}
+                  .map((t) => {
+                    const carriesSuper = !isSuperAdmin && templateCarriesSuperAdmin(templates, t.permissionKeys, t.parentKey);
+                    return (
+                      <option key={t.key} value={t.key} disabled={carriesSuper}>
+                        {t.displayName}
+                        {carriesSuper ? " (has the super admin)" : ""}
+                      </option>
+                    );
+                  })}
               </select>
             )}
           </Field>
         </div>
         <div>
           <p className="mb-2 text-sm font-medium text-slate-700">Permissions</p>
-          <PermissionPicker catalog={catalog} value={permissionKeys} onChange={setPermissionKeys} />
+          <PermissionPicker
+            catalog={catalog}
+            value={permissionKeys}
+            onChange={setPermissionKeys}
+            locked={isSuperAdmin ? {} : { [SUPER_ADMIN_PERMISSION]: SUPER_ADMIN_ONLY }}
+          />
         </div>
       </form>
     </Modal>
@@ -120,6 +136,7 @@ export function RoleTemplatesPage() {
   const toast = useToast();
   const templates = useQuery({ queryKey: ["role-templates"], queryFn: listRoleTemplates });
   const catalog = useQuery({ queryKey: ["catalog"], queryFn: () => getCatalog() });
+  const me = useIsSuperAdmin();
   const [editing, setEditing] = useState<RoleTemplate | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<RoleTemplate | null>(null);
 
@@ -170,10 +187,16 @@ export function RoleTemplatesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {all.map((t) => (
+                {all.map((t) => {
+                  // Changing or deleting it would grant or remove the super admin for everyone holding it.
+                  const carriesSuper = templateCarriesSuperAdmin(all, t.permissionKeys, t.parentKey);
+                  const lockedOut = carriesSuper && !me.isSuperAdmin;
+                  return (
                   <tr key={t.id}>
                     <td className="td">
-                      <div className="font-medium">{t.displayName}</div>
+                      <div className="font-medium">
+                        {t.displayName} {carriesSuper && <Badge tone="amber">super admin</Badge>}
+                      </div>
                       <div className="text-xs text-slate-500">
                         <code>{t.key}</code>
                         {t.description ? ` · ${t.description}` : ""}
@@ -184,16 +207,17 @@ export function RoleTemplatesPage() {
                     <td className="td whitespace-nowrap text-slate-600">{formatDateTime(t.updatedAt)}</td>
                     <td className="td">
                       <div className="flex justify-end gap-1.5">
-                        <Button size="sm" disabled={!catalog.data} onClick={() => setEditing(t)}>
+                        <Button size="sm" disabled={!catalog.data || lockedOut} title={lockedOut ? SUPER_ADMIN_ONLY : undefined} onClick={() => setEditing(t)}>
                           Edit
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setDeleting(t)}>
+                        <Button size="sm" variant="ghost" disabled={lockedOut} title={lockedOut ? SUPER_ADMIN_ONLY : undefined} onClick={() => setDeleting(t)}>
                           Delete
                         </Button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -201,7 +225,14 @@ export function RoleTemplatesPage() {
       </div>
 
       {editing !== undefined && catalog.data && (
-        <TemplateForm key={editing?.id ?? "new"} template={editing} templates={all} catalog={catalog.data} onClose={() => setEditing(undefined)} />
+        <TemplateForm
+          key={editing?.id ?? "new"}
+          template={editing}
+          templates={all}
+          catalog={catalog.data}
+          onClose={() => setEditing(undefined)}
+          isSuperAdmin={me.isSuperAdmin}
+        />
       )}
       <ConfirmDialog
         open={deleting !== null}

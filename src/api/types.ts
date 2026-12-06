@@ -187,7 +187,10 @@ export interface AuditLog {
   timestamp: ApiDateTime;
 }
 
-/** Every action AuditLogService records today (grep `logUserAction("` in the backend). */
+/**
+ * Every action the backend audits today: grep `logUserAction("` and InstitutionSettingsService's
+ * `audit("` in the backend.
+ */
 export const AUDIT_ACTIONS = [
   "USER_CREATED",
   "USER_UPDATED",
@@ -199,7 +202,27 @@ export const AUDIT_ACTIONS = [
   "ACCESS_GRANT_UPDATED",
   "PASSWORD_CHANGED",
   "PASSWORD_RESET",
+  "INSTITUTION_BRANDING_UPDATED",
+  "INSTITUTION_BRANDING_RESET",
+  "INSTITUTION_LOGO_UPLOADED",
+  "INSTITUTION_LOGO_REMOVED",
 ] as const;
+
+/**
+ * InstitutionBrandingDto, from GET /api/public/institution (no sign-in). `data` is null until the
+ * super admin saves something; the sites then show their built-in Bugema defaults.
+ */
+export interface InstitutionBranding {
+  name: string;
+  shortName?: string | null;
+  motto?: string | null;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  hasLogo: boolean;
+  version: number;
+  updatedAt?: ApiDateTime;
+}
 
 export interface AdminHealth {
   status: string;
@@ -413,6 +436,14 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
 };
 
 /** The parts of an Application the analytics read; the entity carries much more. */
+export type ApplicationChannel = "ONLINE" | "WALK_IN" | "PAPER";
+
+export const APPLICATION_CHANNEL_LABELS: Record<ApplicationChannel, string> = {
+  ONLINE: "Online form",
+  WALK_IN: "Walk-in at the office",
+  PAPER: "Paper form",
+};
+
 export interface Application {
   id: string;
   status: ApplicationStatus;
@@ -424,6 +455,10 @@ export interface Application {
   entryType?: string | null;
   levelOfStudy?: string | null;
   howDidYouKnow?: string | null;
+  /** How it came in: ONLINE, WALK_IN or PAPER (V17; applications from before it are ONLINE). */
+  channel?: ApplicationChannel | null;
+  /** For WALK_IN and PAPER: the day the applicant applied, which the intake deadline is checked against. */
+  receivedOn?: string | null;
   createdAt?: ApiDateTime;
   submittedAt?: ApiDateTime;
   decisionAt?: ApiDateTime;
