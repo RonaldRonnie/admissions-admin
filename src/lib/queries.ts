@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import {
   adminHealth,
@@ -21,7 +21,8 @@ import {
   sampleAuditLogs,
 } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
-import { isSuperAdmin } from "./access";
+import type { User } from "../api/types";
+import { isSuperAdmin, superAdminIds } from "./access";
 
 // Shared queries for the dashboard and analytics pages. The keys match the list pages', so
 // opening Users or Campuses after the dashboard reuses what it already loaded.
@@ -81,4 +82,18 @@ export function useIsSuperAdmin(): { isSuperAdmin: boolean; isLoading: boolean }
 /** A 403/404 means this API build or account doesn't offer the data, not that it's broken. */
 export function isUnavailable(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 403 || error.status === 404);
+}
+
+/**
+ * Which of these accounts are the super admin. The user list doesn't say, so this reads the grants
+ * of the ADMIN accounts only (the only ones that can be), under the same keys the Access page uses.
+ */
+export function useSuperAdminIds(users: User[] | undefined): Set<string> {
+  const admins = (users ?? []).filter((u) => u.role === "ADMIN");
+  const grants = useQueries({
+    queries: admins.map((u) => ({ queryKey: ["grants", u.id], queryFn: () => getUserGrants(u.id) })),
+  });
+  const effectiveById: Record<string, string[] | undefined> = {};
+  admins.forEach((u, i) => (effectiveById[u.id] = grants[i]?.data?.effectivePermissionKeys));
+  return superAdminIds(admins, effectiveById);
 }

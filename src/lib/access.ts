@@ -42,6 +42,22 @@ export function isSuperAdmin(effective: Iterable<string>, role: UserRole | undef
   return role === "ADMIN" && [...effective].includes(SUPER_ADMIN_PERMISSION);
 }
 
+/**
+ * Which of these accounts are the super admin, from each one's effective permissions (keyed by
+ * user id; a missing entry is still loading and counts as not). Only ADMIN accounts can be.
+ */
+export function superAdminIds(users: { id: string; role: UserRole }[], effectiveById: Record<string, string[] | undefined>): Set<string> {
+  return new Set(users.filter((u) => isSuperAdmin(effectiveById[u.id] ?? [], u.role)).map((u) => u.id));
+}
+
+/** What UserService answers a plain admin who edits, resets, suspends, disables or reactivates the super admin. */
+export const SUPER_ADMIN_ACCOUNT_LOCK = "Only the super admin can change the super admin's account.";
+
+/** Why the signed-in admin may not change this account, or null when they may. */
+export function accountLock(targetIsSuperAdmin: boolean, actorIsSuperAdmin: boolean): string | null {
+  return targetIsSuperAdmin && !actorIsSuperAdmin ? SUPER_ADMIN_ACCOUNT_LOCK : null;
+}
+
 /** Whether a template with these keys and this parent carries the super admin (as templateGrantsSuperAdmin does). */
 export function templateCarriesSuperAdmin(templates: RoleTemplate[], permissionKeys: string[], parentKey?: string | null): boolean {
   return permissionKeys.includes(SUPER_ADMIN_PERMISSION) || (!!parentKey && templatePermissions(templates, parentKey).includes(SUPER_ADMIN_PERMISSION));
