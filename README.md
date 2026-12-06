@@ -18,6 +18,7 @@ account and the API decides what they may do.
 | Pending approvals | Approve self-registered staff (optionally changing their role) or reject them | `/api/admin/users/pending`, `…/approve`, `…/reject` |
 | Access | Per-user module and permission grants and role templates, with a live preview of the effective permissions and derived office roles before saving; bulk grants to many users at once. Admin modules are locked to ADMIN accounts and the student portal to STUDENT accounts, as the API enforces. The super admin (below) is marked, and what only they may change is locked for everyone else | `/api/admin/access-control/**` |
 | Role templates | Create and edit reusable permission bundles, with inheritance. Templates that carry the super admin are the super admin's to change | `/api/admin/access-control/role-templates` |
+| Institution | The super admin only (listed in the menu for them alone): the institution's name, short name, motto, theme colours and logo, which the main site, the application form and this console show. Contrast is checked as you type, with the API's rules; upload, replace or remove the logo (PNG, JPEG or WEBP, up to 1 MB); reset everything to the built-in look. Every change is audited | `/api/admin/institution`, `/api/admin/institution/logo` |
 | Permission catalog | Browse every permission by module, group and sensitivity | `/api/admin/access-control/catalog` |
 | Campuses, intakes | Create, edit, deactivate and reactivate | `/api/admin/campuses`, `/api/admin/intakes` |
 | Schools, departments | Create, edit, delete; set the dean of a school and the head of a department (the Dean and Department modules' scope) | `/api/schools`, `/api/departments` |
@@ -36,13 +37,15 @@ covers. Headline counts come from the API's aggregate endpoints and always cover
 
 The accent colour (teal, violet or blue) is picked from the dots in the top bar and remembered per
 browser. The institution's name and logo in the sidebar and on the sign-in page come from
-`/api/public/institution`, as the super admin set them in the main site's Institution branding page;
-until then (or on an API without that endpoint) the console shows "Bugema University" and a cap.
+`/api/public/institution`, as the super admin set them on the Institution page (here, or the main
+site's Institution branding page: both edit the same settings); until then (or on an API without
+that endpoint) the console shows "Bugema University" and a cap. The console keeps its own accent
+colours; the theme colours are for the main site.
 
 ### The super admin
 
 The super admin is an ADMIN account that also holds `admin:settings:manage`. Only they may change
-the institution branding, grant or remove `admin:settings:manage` (directly, by role template or with
+the institution branding (the Institution page), grant or remove `admin:settings:manage` (directly, by role template or with
 the whole System Administration module), change a template that carries it, or change the super
 admin's access or account (details, role, password, suspension). The API refuses anyone else with
 403 `SUPER_ADMIN_REQUIRED` and a message saying so, which the console shows (on the Users page,

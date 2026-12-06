@@ -224,6 +224,16 @@ export interface InstitutionBranding {
   updatedAt?: ApiDateTime;
 }
 
+/** InstitutionSettingsRequest, for PUT /api/admin/institution (the super admin only). */
+export interface InstitutionSettingsRequest {
+  name: string;
+  shortName?: string;
+  motto?: string;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+}
+
 export interface AdminHealth {
   status: string;
   message: string;

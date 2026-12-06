@@ -33,6 +33,18 @@ describe("api client", () => {
     expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer old");
   });
 
+  it("sends FormData as multipart, leaving the Content-Type to the browser", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { success: true, data: { hasLogo: true } }));
+    const form = new FormData();
+    form.append("file", new Blob(["png"], { type: "image/png" }), "logo.png");
+
+    await requestData("/admin/institution/logo", { method: "PUT", body: form });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init?.body).toBe(form);
+    expect((init?.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  });
+
   it("asks for CSV and returns the body as text, even when it looks like JSON", async () => {
     fetchMock.mockResolvedValueOnce(new Response("123", { status: 200, headers: { "Content-Type": "text/csv" } }));
 
