@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   ListChecks,
   MapPin,
+  Palette,
   ScrollText,
   ShieldCheck,
   UserCheck,
@@ -29,6 +30,8 @@ export interface NavItem {
   description: string;
   icon: LucideIcon;
   end?: boolean;
+  /** Listed only for the super admin (the page explains itself to anyone else who opens it). */
+  superAdminOnly?: boolean;
 }
 
 export interface NavSection {
@@ -95,7 +98,25 @@ export const NAV: NavSection[] = [
       { to: "/audit", label: "Audit log", description: "Every account and access change", icon: ScrollText },
     ],
   },
+  {
+    section: "Settings",
+    tint: "text-fuchsia-300",
+    items: [
+      {
+        to: "/settings/institution",
+        label: "Institution",
+        description: "Name, motto, colours and logo on every site",
+        icon: Palette,
+        superAdminOnly: true,
+      },
+    ],
+  },
 ];
+
+/** The menu as this admin sees it: super-admin-only entries, and sections left empty, dropped. */
+export function navFor(isSuperAdmin: boolean): NavSection[] {
+  return NAV.map((s) => ({ ...s, items: s.items.filter((i) => isSuperAdmin || !i.superAdminOnly) })).filter((s) => s.items.length > 0);
+}
 
 const ALL = NAV.flatMap((s) => s.items);
 

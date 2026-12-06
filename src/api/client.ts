@@ -22,6 +22,7 @@ type Query = Record<string, string | number | boolean | undefined | null>;
 
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
+  /** Sent as JSON, except FormData, which goes as multipart (a file upload). */
   body?: unknown;
   query?: Query;
   /** Send the bearer token and retry once through /auth/refresh on a 401. Default true. */
@@ -74,13 +75,15 @@ function errorFrom(status: number, body: unknown): ApiError {
 
 async function send(url: string, options: RequestOptions, token?: string): Promise<Response> {
   const headers: Record<string, string> = { Accept: options.accept ?? "application/json" };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData sets its own multipart Content-Type, boundary included.
+  const multipart = options.body instanceof FormData;
+  if (options.body !== undefined && !multipart) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
   try {
     return await fetch(url, {
       method: options.method ?? "GET",
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: multipart ? (options.body as FormData) : options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
   } catch {
     // fetch only rejects when no HTTP response arrived: server down, wrong URL, or a CORS

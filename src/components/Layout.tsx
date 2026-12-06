@@ -8,9 +8,9 @@ import { useAuth } from "../auth/AuthContext";
 import { ACCENTS, ACCENT_KEYS, useAccent } from "../lib/accentContext";
 import { fullName } from "../lib/format";
 import { grafanaBaseUrl } from "../lib/grafana";
-import { useInstitutionName } from "../lib/queries";
+import { useInstitutionName, useIsSuperAdmin } from "../lib/queries";
 import { InstitutionMark } from "./InstitutionMark";
-import { NAV, navItemFor } from "./nav";
+import { navFor, navItemFor } from "./nav";
 
 function initials(user: { firstName?: string; lastName?: string } | undefined): string {
   return [user?.firstName, user?.lastName].map((n) => n?.trim().charAt(0) ?? "").join("").toUpperCase() || "A";
@@ -19,6 +19,7 @@ function initials(user: { firstName?: string; lastName?: string } | undefined): 
 function Sidebar({ pendingCount, onNavigate }: { pendingCount: number; onNavigate: () => void }) {
   const { session, signOut } = useAuth();
   const institutionName = useInstitutionName();
+  const { isSuperAdmin } = useIsSuperAdmin();
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `group flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
       isActive ? "bg-brand-500 font-medium text-white shadow-[0_6px_18px_-6px_var(--accent-500)]" : "text-slate-200/85 hover:bg-white/10 hover:text-white"
@@ -55,7 +56,7 @@ function Sidebar({ pendingCount, onNavigate }: { pendingCount: number; onNavigat
       </div>
 
       <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3 [scrollbar-width:thin]" aria-label="Main">
-        {NAV.map((group) => (
+        {navFor(isSuperAdmin).map((group) => (
           <div key={group.section}>
             <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">{group.section}</p>
             <div className="space-y-0.5">

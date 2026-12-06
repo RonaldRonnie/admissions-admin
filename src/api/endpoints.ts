@@ -22,6 +22,7 @@ import type {
   GrantSet,
   Intake,
   InstitutionBranding,
+  InstitutionSettingsRequest,
   LeaderCandidate,
   LookupCategory,
   LookupValue,
@@ -59,6 +60,24 @@ export const getInstitution = () => requestData<InstitutionBranding | null>("/pu
  * minutes, and a new version is a new URL, so a replaced logo shows at once.
  */
 export const institutionLogoUrl = (version: number) => `${apiBaseUrl()}/public/institution/logo?v=${version}`;
+
+// ---- Institution settings (InstitutionSettingsController, /api/admin/institution) ----
+// The super admin only: an ADMIN account that also holds admin:settings:manage. Every change is audited.
+
+/** Creates the branding on first save. The API checks lengths, #RRGGBB and contrast, naming the field it rejects. */
+export const saveInstitution = (body: InstitutionSettingsRequest) => requestData<InstitutionBranding>("/admin/institution", { method: "PUT", body });
+
+/** A PNG, JPEG or WEBP image up to 1 MB (checked by content). The name and colours must be saved first. */
+export function uploadInstitutionLogo(file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return requestData<InstitutionBranding>("/admin/institution/logo", { method: "PUT", body });
+}
+
+export const removeInstitutionLogo = () => requestData<InstitutionBranding>("/admin/institution/logo", { method: "DELETE" });
+
+/** Deletes the saved branding, logo included: every site goes back to its built-in look. */
+export const resetInstitution = () => requestData<void>("/admin/institution", { method: "DELETE" });
 
 // ---- Users (AdminController, /api/admin/users) ----
 

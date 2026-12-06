@@ -25,6 +25,7 @@ import { SystemHealthPage } from "./pages/oversight/SystemHealthPage";
 import { ClassroomsPage } from "./pages/reference/ClassroomsPage";
 import { ExaminationsPage } from "./pages/reference/ExaminationsPage";
 import { LookupsPage } from "./pages/reference/LookupsPage";
+import { InstitutionPage } from "./pages/settings/InstitutionPage";
 
 function RequireSession({ children }: { children: ReactNode }) {
   const { session } = useAuth();
@@ -68,6 +69,7 @@ export function App() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="health" element={<SystemHealthPage />} />
           <Route path="audit" element={<AuditLogPage />} />
+          <Route path="settings/institution" element={<InstitutionPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
