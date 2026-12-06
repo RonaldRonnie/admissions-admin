@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogModule, GrantSet, RoleTemplate } from "../api/types";
-import { computeEffective, derivedRoles, holdsDirectly, isSuperAdmin, pinPermission, scopeAllows, SUPER_ADMIN_PERMISSION, templateCarriesSuperAdmin } from "./access";
+import {
+  accountLock,
+  computeEffective,
+  derivedRoles,
+  holdsDirectly,
+  isSuperAdmin,
+  pinPermission,
+  scopeAllows,
+  SUPER_ADMIN_ACCOUNT_LOCK,
+  SUPER_ADMIN_PERMISSION,
+  superAdminIds,
+  templateCarriesSuperAdmin,
+} from "./access";
 
 const perm = (moduleKey: string, name: string, group: CatalogModule["permissions"][number]["group"] = "REPORT") => ({
   key: `${moduleKey}:${name}`,
@@ -102,5 +114,30 @@ describe("super admin", () => {
     const grants = { ...none, permissionKeys: [SUPER] };
     expect(pinPermission(grants, SUPER, true)).toBe(grants);
     expect(pinPermission(none, SUPER, false)).toBe(none);
+  });
+});
+
+describe("the super admin's account", () => {
+  const users = [
+    { id: "owner", role: "ADMIN" as const },
+    { id: "admin", role: "ADMIN" as const },
+    { id: "demoted", role: "REGISTRAR" as const },
+    { id: "loading", role: "ADMIN" as const },
+  ];
+
+  it("finds the ADMIN accounts whose effective permissions hold the key", () => {
+    const ids = superAdminIds(users, {
+      owner: [SUPER_ADMIN_PERMISSION, "admin:account:manage-users"],
+      admin: ["admin:account:manage-users"],
+      // The API strips admin:* from non-ADMIN accounts, but a stale cache entry must not count either.
+      demoted: [SUPER_ADMIN_PERMISSION],
+    });
+    expect([...ids]).toEqual(["owner"]);
+  });
+
+  it("locks the super admin's account for a plain admin only", () => {
+    expect(accountLock(true, false)).toBe(SUPER_ADMIN_ACCOUNT_LOCK);
+    expect(accountLock(true, true)).toBeNull();
+    expect(accountLock(false, false)).toBeNull();
   });
 });

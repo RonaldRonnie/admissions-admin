@@ -14,7 +14,7 @@ account and the API decides what they may do.
 | Analytics | Admissions filtered by intake, campus and period (submissions, decisions, pipeline, programmes, how applications came in (online, walk-in or paper), how applicants heard of us, study mode, entry type, level); new accounts, students and enrollments; administrator activity by day, action and person. Every chart can switch to a table | as above, plus `/api/enrollments/statistics` |
 | Monitoring | Live round-trip checks of the API and database from the browser (availability, median and p95), and the embedded Grafana dashboards when `VITE_GRAFANA_URL` is set | `/api/admin/health`, `/api/internal/health/database`, Grafana |
 | System health | API and PostgreSQL status, catalog size, administrator count, current academic year; refreshes every 30 s | `/api/admin/health`, `/api/internal/health/database` |
-| Users | Search and filter every account; create staff accounts; edit details and role; reset a password; suspend, disable, reactivate; export the filtered list as CSV | `/api/admin/users` |
+| Users | Search and filter every account; create staff accounts; edit details and role; reset a password; suspend, disable, reactivate; export the filtered list as CSV. The super admin is marked, and only they may change their account | `/api/admin/users` |
 | Pending approvals | Approve self-registered staff (optionally changing their role) or reject them | `/api/admin/users/pending`, `…/approve`, `…/reject` |
 | Access | Per-user module and permission grants and role templates, with a live preview of the effective permissions and derived office roles before saving; bulk grants to many users at once. Admin modules are locked to ADMIN accounts and the student portal to STUDENT accounts, as the API enforces. The super admin (below) is marked, and what only they may change is locked for everyone else | `/api/admin/access-control/**` |
 | Role templates | Create and edit reusable permission bundles, with inheritance. Templates that carry the super admin are the super admin's to change | `/api/admin/access-control/role-templates` |
@@ -45,9 +45,13 @@ The super admin is an ADMIN account that also holds `admin:settings:manage`. Onl
 the institution branding, grant or remove `admin:settings:manage` (directly, by role template or with
 the whole System Administration module), change a template that carries it, or change the super
 admin's access or account (details, role, password, suspension). The API refuses anyone else with
-403 `SUPER_ADMIN_REQUIRED` and a message saying so, which the console shows (on the Users page,
-for example, when editing, resetting the password of or suspending the super admin). The Access
-and Role templates pages show the rule ahead of time:
+403 `SUPER_ADMIN_REQUIRED` and a message saying so, which the console shows. The Users, Access and
+Role templates pages show the rule ahead of time:
+
+- on the Users page the super admin is marked; a plain admin sees why their account can't be
+  changed instead of Edit, Reset password, Suspend and Disable, and can't pick them for a bulk
+  grant (the API refuses a bulk grant that touches them as a whole). The page reads the grants
+  of the ADMIN accounts to know, as the user list doesn't say;
 
 - a plain admin sees the super admin's Access page read-only, and `admin:settings:manage` and
   templates that carry it locked everywhere else; ticking the whole System Administration module

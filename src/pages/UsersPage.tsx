@@ -5,7 +5,9 @@ import { listUsers } from "../api/endpoints";
 import { ACCOUNT_STATUSES, ROLE_LABELS, USER_ROLES, type AccountStatus, type User, type UserRole } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { Badge, Button, EmptyState, ErrorBanner, Loading, PageHeader } from "../components/ui";
+import { accountLock } from "../lib/access";
 import { formatDateTime, fullName, humanize, STATUS_TONE, toDate } from "../lib/format";
+import { useIsSuperAdmin, useSuperAdminIds } from "../lib/queries";
 import { ACTION_LABELS, actionsFor, useAccountActions } from "./users/accountActions";
 import { BulkGrantModal } from "./users/BulkGrantModal";
 import { ResetPasswordModal } from "./users/ResetPasswordModal";
@@ -19,6 +21,11 @@ export function UsersPage() {
   const selfId = session?.user.id;
   const users = useQuery({ queryKey: ["users", "all"], queryFn: listUsers });
   const actions = useAccountActions();
+  // The super admin's account is the super admin's to change: a plain admin sees why instead of
+  // buttons the API would refuse (403). The API enforces it either way.
+  const me = useIsSuperAdmin();
+  const superAdmins = useSuperAdminIds(users.data);
+  const lockFor = (u: User) => (me.isLoading ? null : accountLock(superAdmins.has(u.id), me.isSuperAdmin));
 
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<UserRole | "">("");
@@ -47,8 +54,11 @@ export function UsersPage() {
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const selectedUsers = (users.data ?? []).filter((u) => selected.has(u.id));
-  const allOnPageSelected = rows.length > 0 && rows.every((u) => selected.has(u.id));
+  // A bulk grant that touches the super admin is refused as a whole, so a plain admin can't pick them.
+  const selectable = (u: User) => lockFor(u) === null;
+  const selectedUsers = (users.data ?? []).filter((u) => selected.has(u.id) && selectable(u));
+  const selectableRows = rows.filter(selectable);
+  const allOnPageSelected = selectableRows.length > 0 && selectableRows.every((u) => selected.has(u.id));
 
   function toggle(id: string, on: boolean) {
     setSelected((s) => {
@@ -66,7 +76,7 @@ export function UsersPage() {
         description="Every account in the system: staff, students and applicants. Applicants register themselves; staff accounts are created here."
         actions={
           <>
-            {selected.size > 0 && <Button onClick={() => setBulkOpen(true)}>Grant access to {selected.size} selected</Button>}
+            {selectedUsers.length > 0 && <Button onClick={() => setBulkOpen(true)}>Grant access to {selectedUsers.length} selected</Button>}
             <Button
               disabled={filtered.length === 0}
               onClick={() =>
@@ -146,7 +156,8 @@ export function UsersPage() {
                       aria-label="Select all on this page"
                       className="accent-brand-700"
                       checked={allOnPageSelected}
-                      onChange={(e) => rows.forEach((u) => toggle(u.id, e.target.checked))}
+                      disabled={selectableRows.length === 0}
+                      onChange={(e) => selectableRows.forEach((u) => toggle(u.id, e.target.checked))}
                     />
                   </th>
                   <th className="th">Name</th>
@@ -158,56 +169,68 @@ export function UsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50">
-                    <td className="td">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${fullName(u)}`}
-                        className="accent-brand-700"
-                        checked={selected.has(u.id)}
-                        onChange={(e) => toggle(u.id, e.target.checked)}
-                      />
-                    </td>
-                    <td className="td">
-                      <div className="font-medium text-slate-900">
-                        {fullName(u)} {u.id === selfId && <Badge tone="blue">you</Badge>}
-                      </div>
-                      <div className="text-xs text-slate-500">{u.email}</div>
-                    </td>
-                    <td className="td whitespace-nowrap">{ROLE_LABELS[u.role] ?? u.role}</td>
-                    <td className="td">
-                      <Badge tone={STATUS_TONE[u.accountStatus]}>{humanize(u.accountStatus)}</Badge>
-                    </td>
-                    <td className="td whitespace-nowrap text-slate-600">{formatDateTime(u.createdAt)}</td>
-                    <td className="td whitespace-nowrap text-slate-600">{formatDateTime(u.lastLogin)}</td>
-                    <td className="td">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        <Button size="sm" onClick={() => setEditing(u)}>
-                          Edit
-                        </Button>
-                        {u.role !== "APPLICANT" && u.accountStatus !== "PENDING" && (
-                          <Button size="sm" onClick={() => setResetting(u)}>
-                            Reset password
-                          </Button>
-                        )}
-                        <Link to={`/users/${u.id}/access`} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                          Access
-                        </Link>
-                        {actionsFor(u, selfId).map((action) => (
-                          <Button
-                            key={action}
-                            size="sm"
-                            variant={action === "approve" || action === "reactivate" ? "primary" : "ghost"}
-                            onClick={() => actions.start(action, u)}
-                          >
-                            {ACTION_LABELS[action]}
-                          </Button>
-                        ))}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((u) => {
+                  const lock = lockFor(u);
+                  return (
+                    <tr key={u.id} className="hover:bg-slate-50">
+                      <td className="td">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${fullName(u)}`}
+                          className="accent-brand-700"
+                          checked={selected.has(u.id) && !lock}
+                          disabled={lock !== null}
+                          title={lock ?? undefined}
+                          onChange={(e) => toggle(u.id, e.target.checked)}
+                        />
+                      </td>
+                      <td className="td">
+                        <div className="font-medium text-slate-900">
+                          {fullName(u)} {u.id === selfId && <Badge tone="blue">you</Badge>} {superAdmins.has(u.id) && <Badge tone="amber">super admin</Badge>}
+                        </div>
+                        <div className="text-xs text-slate-500">{u.email}</div>
+                      </td>
+                      <td className="td whitespace-nowrap">{ROLE_LABELS[u.role] ?? u.role}</td>
+                      <td className="td">
+                        <Badge tone={STATUS_TONE[u.accountStatus]}>{humanize(u.accountStatus)}</Badge>
+                      </td>
+                      <td className="td whitespace-nowrap text-slate-600">{formatDateTime(u.createdAt)}</td>
+                      <td className="td whitespace-nowrap text-slate-600">{formatDateTime(u.lastLogin)}</td>
+                      <td className="td">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {lock ? (
+                            <span className="text-xs text-slate-500">{lock}</span>
+                          ) : (
+                            <>
+                              <Button size="sm" onClick={() => setEditing(u)}>
+                                Edit
+                              </Button>
+                              {u.role !== "APPLICANT" && u.accountStatus !== "PENDING" && (
+                                <Button size="sm" onClick={() => setResetting(u)}>
+                                  Reset password
+                                </Button>
+                              )}
+                            </>
+                          )}
+                          <Link to={`/users/${u.id}/access`} className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            {lock ? "View access" : "Access"}
+                          </Link>
+                          {!lock &&
+                            actionsFor(u, selfId).map((action) => (
+                              <Button
+                                key={action}
+                                size="sm"
+                                variant={action === "approve" || action === "reactivate" ? "primary" : "ghost"}
+                                onClick={() => actions.start(action, u)}
+                              >
+                                {ACTION_LABELS[action]}
+                              </Button>
+                            ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
