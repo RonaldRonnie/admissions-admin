@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countBy, coverageStart, dayBuckets, formatCount, lastChange, monthBuckets, percent, total, trimToCoverage, windowChange } from "./analytics";
+import { byIntakeChannel, countBy, coverageStart, dayBuckets, formatCount, lastChange, monthBuckets, percent, total, trimToCoverage, windowChange } from "./analytics";
 
 const NOW = new Date(2026, 10, 15, 12, 0, 0); // 15 Nov 2026
 
@@ -99,5 +99,16 @@ describe("windowChange", () => {
   it("refuses when the sample doesn't reach back over both windows", () => {
     expect(windowChange(recent, 30, NOW, new Date(2026, 9, 1))).toBeNull();
     expect(windowChange(recent, 30, NOW, new Date(2026, 8, 1))).not.toBeNull();
+  });
+});
+
+describe("byIntakeChannel", () => {
+  it("labels each channel, counting applications from before channels as online", () => {
+    const rows = [{ channel: "ONLINE" as const }, { channel: null }, {}, { channel: "WALK_IN" as const }, { channel: "PAPER" as const }, { channel: "WALK_IN" as const }];
+    expect(byIntakeChannel(rows)).toEqual([
+      { label: "Online form", value: 3 },
+      { label: "Walk-in at the office", value: 2 },
+      { label: "Paper form", value: 1 },
+    ]);
   });
 });

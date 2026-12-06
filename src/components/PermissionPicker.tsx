@@ -7,10 +7,13 @@ export function PermissionPicker({
   catalog,
   value,
   onChange,
+  locked = {},
 }: {
   catalog: CatalogModule[];
   value: string[];
   onChange: (keys: string[]) => void;
+  /** Keys that can't change here, with why; "Select all" and "Clear" leave them as they are. */
+  locked?: Record<string, string>;
 }) {
   const [filter, setFilter] = useState("");
   const selected = useMemo(() => new Set(value), [value]);
@@ -18,7 +21,7 @@ export function PermissionPicker({
 
   function set(keys: string[], on: boolean) {
     const next = new Set(selected);
-    keys.forEach((k) => (on ? next.add(k) : next.delete(k)));
+    keys.filter((k) => !(k in locked)).forEach((k) => (on ? next.add(k) : next.delete(k)));
     onChange([...next]);
   }
 
@@ -34,7 +37,7 @@ export function PermissionPicker({
             );
             if (perms.length === 0) return null;
             const keys = perms.map((p) => p.key);
-            const allOn = keys.every((k) => selected.has(k));
+            const allOn = keys.filter((k) => !(k in locked)).every((k) => selected.has(k));
             return (
               <div key={module.key}>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -48,6 +51,7 @@ export function PermissionPicker({
                     <Checkbox
                       key={p.key}
                       checked={selected.has(p.key)}
+                      disabled={p.key in locked}
                       onChange={(on) => set([p.key], on)}
                       label={
                         <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -55,7 +59,12 @@ export function PermissionPicker({
                           {p.sensitive && <Badge tone="red">sensitive</Badge>}
                         </span>
                       }
-                      description={<code className="text-[11px]">{p.key}</code>}
+                      description={
+                        <>
+                          <code className="text-[11px]">{p.key}</code>
+                          {p.key in locked && <span className="block text-amber-700">{locked[p.key]}</span>}
+                        </>
+                      }
                     />
                   ))}
                 </div>

@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, CalendarDays, GraduationCap, HeartPulse, LockKeyhole, LogOut, Menu, ScrollText, Server, Star, X } from "lucide-react";
+import { Activity, CalendarDays, HeartPulse, LockKeyhole, LogOut, Menu, ScrollText, Server, Star, X } from "lucide-react";
 import { apiBaseUrl } from "../api/client";
 import { adminHealth, listAcademicYears, listPendingUsers } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
 import { ACCENTS, ACCENT_KEYS, useAccent } from "../lib/accentContext";
 import { fullName } from "../lib/format";
 import { grafanaBaseUrl } from "../lib/grafana";
+import { useInstitutionName } from "../lib/queries";
+import { InstitutionMark } from "./InstitutionMark";
 import { NAV, navItemFor } from "./nav";
 
 function initials(user: { firstName?: string; lastName?: string } | undefined): string {
@@ -16,6 +18,7 @@ function initials(user: { firstName?: string; lastName?: string } | undefined): 
 
 function Sidebar({ pendingCount, onNavigate }: { pendingCount: number; onNavigate: () => void }) {
   const { session, signOut } = useAuth();
+  const institutionName = useInstitutionName();
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `group flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${
       isActive ? "bg-brand-500 font-medium text-white shadow-[0_6px_18px_-6px_var(--accent-500)]" : "text-slate-200/85 hover:bg-white/10 hover:text-white"
@@ -24,11 +27,11 @@ function Sidebar({ pendingCount, onNavigate }: { pendingCount: number; onNavigat
   return (
     <div className="flex h-full flex-col bg-gradient-to-b from-brand-950 via-brand-950 to-brand-900 text-slate-200">
       <div className="flex items-center gap-3 px-5 pt-5 pb-4">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-white text-brand-700 shadow-lg">
-          <GraduationCap className="h-6 w-6" aria-hidden="true" />
-        </span>
-        <div className="leading-tight">
-          <p className="font-semibold text-white">Bugema University</p>
+        <InstitutionMark tileClassName="h-10 w-10 shrink-0 rounded-xl" iconClassName="h-6 w-6" />
+        <div className="min-w-0 leading-tight">
+          <p className="truncate font-semibold text-white" title={institutionName}>
+            {institutionName}
+          </p>
           <p className="text-xs text-slate-300/80">Admissions Admin</p>
         </div>
       </div>

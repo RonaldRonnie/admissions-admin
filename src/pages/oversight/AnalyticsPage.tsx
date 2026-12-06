@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Activity, BookOpen, CalendarPlus, ChartColumn, CircleCheck, CircleX, FileText, GraduationCap, Layers, Megaphone, School, UserCog, UserPlus, Users } from "lucide-react";
+import { Activity, BookOpen, CalendarPlus, ChartColumn, CircleCheck, CircleX, FileText, GraduationCap, Inbox, Layers, Megaphone, School, UserCog, UserPlus, Users } from "lucide-react";
 import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, ROLE_LABELS, USER_ROLES } from "../../api/types";
 import { ColumnChart, Meter, MultiLine, Panel, RankedBars, SegmentedBar, StatTile, TrendArea, Unavailable } from "../../components/charts";
 import { PageHeader } from "../../components/ui";
-import { countBy, coverageStart, dayBuckets, formatCount, monthBuckets, percent, sampleNote, trimToCoverage } from "../../lib/analytics";
+import { byIntakeChannel, countBy, coverageStart, dayBuckets, formatCount, monthBuckets, percent, sampleNote, trimToCoverage } from "../../lib/analytics";
 import { fullName, humanize, toDate } from "../../lib/format";
 import {
   isUnavailable,
@@ -77,7 +77,8 @@ export function AnalyticsPage() {
   const studyMode = countBy(rows, (a) => a.studyMode, { top: 6 });
   const entryType = countBy(rows, (a) => a.entryType, { top: 6 });
   const level = countBy(rows, (a) => a.levelOfStudy, { top: 8 });
-  const channel = countBy(rows, (a) => a.howDidYouKnow, { top: 8 });
+  const heardOfUs = countBy(rows, (a) => a.howDidYouKnow, { top: 8 });
+  const intakeChannel = byIntakeChannel(rows);
   const programmes = countBy(rows, (a) => a.courseName, { top: 8 });
   const byIntake = countBy(rows, (a) => (a.intakeId ? (intakeName.get(a.intakeId) ?? "Unknown intake") : null), { top: 8 });
 
@@ -209,11 +210,22 @@ export function AnalyticsPage() {
                 <Panel title="Top programmes" icon={BookOpen} loading={apps.isLoading} error={apps.error} table={programmes}>
                   <RankedBars rows={programmes} empty="No applications match." />
                 </Panel>
-                <Panel title="How applicants heard of us" icon={Megaphone} loading={apps.isLoading} error={apps.error} table={channel}>
-                  <RankedBars rows={channel} empty="No applications match." />
+                <Panel
+                  title="How applications came in"
+                  subtitle="Online, or entered by the admissions office for a walk-in or paper applicant"
+                  icon={Inbox}
+                  loading={apps.isLoading}
+                  error={apps.error}
+                  table={intakeChannel}
+                >
+                  <SegmentedBar parts={intakeChannel} height={28} empty="No applications match." />
+                </Panel>
+                <Panel title="How applicants heard of us" icon={Megaphone} loading={apps.isLoading} error={apps.error} table={heardOfUs}>
+                  <RankedBars rows={heardOfUs} empty="No applications match." />
                 </Panel>
                 <Panel
                   title="Study mode and entry type"
+                  subtitle="Entry type comes from the programme since December 2026 (HECA, Undergraduate, Postgraduate or MATURE Entry)"
                   icon={School}
                   loading={apps.isLoading}
                   error={apps.error}
@@ -224,7 +236,14 @@ export function AnalyticsPage() {
                   <p className="mt-5 mb-2 text-xs font-medium text-slate-500">Entry type</p>
                   <SegmentedBar parts={entryType} height={28} empty="No applications match." />
                 </Panel>
-                <Panel title="Level of study" icon={GraduationCap} loading={apps.isLoading} error={apps.error} table={level}>
+                <Panel
+                  title="Level of study"
+                  subtitle="The programme's type (Bachelor, Diploma…) since December 2026; older applications show what the applicant picked"
+                  icon={GraduationCap}
+                  loading={apps.isLoading}
+                  error={apps.error}
+                  table={level}
+                >
                   <RankedBars rows={level} empty="No applications match." />
                 </Panel>
                 <Panel title="By intake" icon={CalendarPlus} loading={apps.isLoading} error={apps.error} table={byIntake}>

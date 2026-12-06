@@ -6,8 +6,10 @@ import { ROLE_LABELS, type GrantSet } from "../api/types";
 import { EMPTY_GRANTS, GrantsEditor } from "../components/GrantsEditor";
 import { Badge, Button, ErrorBanner, Loading, PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
-import { computeEffective, derivedRoles, ROLE_DEFAULT_MODULES } from "../lib/access";
+import { computeEffective, derivedRoles, isSuperAdmin, ROLE_DEFAULT_MODULES } from "../lib/access";
 import { formatDateTime, fullName } from "../lib/format";
+import { useIsSuperAdmin } from "../lib/queries";
+import { useAuth } from "../auth/AuthContext";
 
 function sameGrants(a: GrantSet, b: GrantSet): boolean {
   const eq = (x: string[], y: string[]) => x.length === y.length && [...x].sort().join() === [...y].sort().join();
@@ -28,6 +30,8 @@ export function UserAccessPage() {
   const grants = useQuery({ queryKey: ["grants", id], queryFn: () => getUserGrants(id) });
   const catalog = useQuery({ queryKey: ["catalog"], queryFn: () => getCatalog() });
   const templates = useQuery({ queryKey: ["role-templates"], queryFn: listRoleTemplates });
+  const { session } = useAuth();
+  const me = useIsSuperAdmin();
 
   const saved: GrantSet = useMemo(
     () =>
@@ -55,7 +59,7 @@ export function UserAccessPage() {
     onError: (error) => toast.error(error),
   });
 
-  const loading = user.isLoading || grants.isLoading || catalog.isLoading || templates.isLoading;
+  const loading = user.isLoading || grants.isLoading || catalog.isLoading || templates.isLoading || me.isLoading;
   const error = user.error ?? grants.error ?? catalog.error ?? templates.error;
   const role = user.data?.role;
   const savedEffective = useMemo(() => new Set(grants.data?.effectivePermissionKeys ?? []), [grants.data]);
@@ -70,6 +74,18 @@ export function UserAccessPage() {
   const defaults = role ? (ROLE_DEFAULT_MODULES[role] ?? []) : [];
   const moduleName = (key: string) => catalog.data?.find((m) => m.key === key)?.displayName ?? key;
 
+  // The super admin's access is theirs to change; a plain admin can look but not save (the API
+  // refuses with 403). A super admin can't drop their own (400), so the last one can't lock
+  // everyone out of the institution settings.
+  const targetIsSuperAdmin = isSuperAdmin(savedEffective, role);
+  const isSelf = session?.user.id === id;
+  const readOnly = targetIsSuperAdmin && !me.isSuperAdmin;
+  const superAdminLock = me.isSuperAdmin
+    ? isSelf && targetIsSuperAdmin
+      ? "You can't remove your own super admin access. Another super admin can."
+      : null
+    : "Only the super admin can grant or remove this.";
+
   return (
     <>
       <p className="mb-2 text-sm">
@@ -82,8 +98,13 @@ export function UserAccessPage() {
         description={
           user.data && (
             <>
-              {user.data.email} · {ROLE_LABELS[user.data.role]}. Permissions on top of the role. Granting anything under a module such as
-              Registrar or Admissions also gives them that office's role.
+              {targetIsSuperAdmin && (
+                <>
+                  <Badge tone="amber">Super admin</Badge>{" "}
+                </>
+              )}
+              {user.data.email} · {ROLE_LABELS[user.data.role]}. Permissions on top of the role. Granting anything under a module such as Registrar or Admissions also gives them that
+              office's role.
             </>
           )
         }
@@ -92,7 +113,7 @@ export function UserAccessPage() {
             <Button disabled={!dirty || mutation.isPending} onClick={() => setDraft(saved)}>
               Discard changes
             </Button>
-            <Button variant="primary" disabled={!dirty} busy={mutation.isPending} onClick={() => mutation.mutate()}>
+            <Button variant="primary" disabled={!dirty || readOnly} busy={mutation.isPending} onClick={() => mutation.mutate()}>
               Save access
             </Button>
           </>
@@ -106,6 +127,11 @@ export function UserAccessPage() {
       ) : (
         <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
           <div className="card p-5">
+            {readOnly && (
+              <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                This is the super admin. Only the super admin can change their access or their account.
+              </p>
+            )}
             <GrantsEditor
               catalog={catalog.data ?? []}
               templates={templates.data ?? []}
@@ -113,6 +139,8 @@ export function UserAccessPage() {
               onChange={setDraft}
               allowAdminScope={role === "ADMIN"}
               allowStudentScope={role === "STUDENT"}
+              superAdminLock={superAdminLock}
+              readOnly={readOnly}
             />
           </div>
           <aside className="card h-fit space-y-4 p-5 xl:sticky xl:top-8">

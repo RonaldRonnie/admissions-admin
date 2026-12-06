@@ -11,13 +11,13 @@ account and the API decides what they may do.
 | Area | What you can do | API |
 |---|---|---|
 | Dashboard | KPI tiles with trends (applications, awaiting review, acceptance rate, students, accounts, approvals, admin actions), applications per month, the application pipeline, top programmes and campuses, accounts by status and role, administrator activity, system status and the organisation at a glance | `/api/admissions-officer/dashboard/stats`, `…/analytics`, `…/applications/report`, `/api/students/statistics`, `/api/admin/users`, `/api/audit-logs` and the setup lists |
-| Analytics | Admissions filtered by intake, campus and period (submissions, decisions, pipeline, programmes, channels, study mode, entry type, level); new accounts, students and enrollments; administrator activity by day, action and person. Every chart can switch to a table | as above, plus `/api/enrollments/statistics` |
+| Analytics | Admissions filtered by intake, campus and period (submissions, decisions, pipeline, programmes, how applications came in (online, walk-in or paper), how applicants heard of us, study mode, entry type, level); new accounts, students and enrollments; administrator activity by day, action and person. Every chart can switch to a table | as above, plus `/api/enrollments/statistics` |
 | Monitoring | Live round-trip checks of the API and database from the browser (availability, median and p95), and the embedded Grafana dashboards when `VITE_GRAFANA_URL` is set | `/api/admin/health`, `/api/internal/health/database`, Grafana |
 | System health | API and PostgreSQL status, catalog size, administrator count, current academic year; refreshes every 30 s | `/api/admin/health`, `/api/internal/health/database` |
 | Users | Search and filter every account; create staff accounts; edit details and role; reset a password; suspend, disable, reactivate; export the filtered list as CSV | `/api/admin/users` |
 | Pending approvals | Approve self-registered staff (optionally changing their role) or reject them | `/api/admin/users/pending`, `…/approve`, `…/reject` |
-| Access | Per-user module and permission grants and role templates, with a live preview of the effective permissions and derived office roles before saving; bulk grants to many users at once. Admin modules are locked to ADMIN accounts and the student portal to STUDENT accounts, as the API enforces | `/api/admin/access-control/**` |
-| Role templates | Create and edit reusable permission bundles, with inheritance | `/api/admin/access-control/role-templates` |
+| Access | Per-user module and permission grants and role templates, with a live preview of the effective permissions and derived office roles before saving; bulk grants to many users at once. Admin modules are locked to ADMIN accounts and the student portal to STUDENT accounts, as the API enforces. The super admin (below) is marked, and what only they may change is locked for everyone else | `/api/admin/access-control/**` |
+| Role templates | Create and edit reusable permission bundles, with inheritance. Templates that carry the super admin are the super admin's to change | `/api/admin/access-control/role-templates` |
 | Permission catalog | Browse every permission by module, group and sensitivity | `/api/admin/access-control/catalog` |
 | Campuses, intakes | Create, edit, deactivate and reactivate | `/api/admin/campuses`, `/api/admin/intakes` |
 | Schools, departments | Create, edit, delete; set the dean of a school and the head of a department (the Dean and Department modules' scope) | `/api/schools`, `/api/departments` |
@@ -27,7 +27,7 @@ account and the API decides what they may do.
 | Examinations | Schedule CATs, midterms, finals and practicals per course and term | `/api/setup/examinations` |
 | Reference lists | The Setup module's pick-lists (banks, religions, sponsors, …) | `/api/setup/categories`, `/api/setup/lookups/{list}` |
 | Setup reports | The nine Setup reports, with filters, search and CSV export | `/api/setup/reports/{report}` |
-| Audit log | Every account and access change, filterable by action, exportable as CSV | `/api/audit-logs` |
+| Audit log | Every account and access change, and every change to the institution branding, filterable by action, exportable as CSV | `/api/audit-logs` |
 | My password | Change your own password | `/api/auth/change-password` |
 
 Trend and breakdown charts read the 500 most recently submitted applications and the newest 400
@@ -35,7 +35,28 @@ audit entries (the API pages at 100 and 200 rows). When there are more, each cha
 covers. Headline counts come from the API's aggregate endpoints and always cover everything.
 
 The accent colour (teal, violet or blue) is picked from the dots in the top bar and remembered per
-browser.
+browser. The institution's name and logo in the sidebar and on the sign-in page come from
+`/api/public/institution`, as the super admin set them in the main site's Institution branding page;
+until then (or on an API without that endpoint) the console shows "Bugema University" and a cap.
+
+### The super admin
+
+The super admin is an ADMIN account that also holds `admin:settings:manage`. Only they may change
+the institution branding, grant or remove `admin:settings:manage` (directly, by role template or with
+the whole System Administration module), change a template that carries it, or change the super
+admin's access or account (details, role, password, suspension). The API refuses anyone else with
+403 `SUPER_ADMIN_REQUIRED` and a message saying so, which the console shows (on the Users page,
+for example, when editing, resetting the password of or suspending the super admin). The Access
+and Role templates pages show the rule ahead of time:
+
+- a plain admin sees the super admin's Access page read-only, and `admin:settings:manage` and
+  templates that carry it locked everywhere else; ticking the whole System Administration module
+  leaves it out;
+- a super admin can grant it on one person's Access page, but can't remove their own (another
+  super admin can), so the last one can't lock everyone out;
+- bulk grants never grant or remove it.
+
+`scripts/create-superadmin.sh` in the API repository creates or repairs the super admin.
 
 Only accounts the API treats as administrators can sign in: after the password check, the console
 calls `/api/admin/health`, which answers only to admins, and refuses everyone else.

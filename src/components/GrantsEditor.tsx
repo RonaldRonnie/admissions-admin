@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { CatalogModule, GrantSet, Permission, RoleTemplate } from "../api/types";
+import { holdsDirectly, pinPermission, SUPER_ADMIN_PERMISSION, templateCarriesSuperAdmin } from "../lib/access";
 import { Badge, Checkbox } from "./ui";
 
 export const EMPTY_GRANTS: GrantSet = { moduleKeys: [], excludedPermissionKeys: [], permissionKeys: [], roleTemplateKeys: [] };
@@ -26,6 +27,8 @@ export function GrantsEditor({
   onChange,
   allowAdminScope,
   allowStudentScope = true,
+  superAdminLock = null,
+  readOnly = false,
 }: {
   catalog: CatalogModule[];
   templates: RoleTemplate[];
@@ -35,6 +38,14 @@ export function GrantsEditor({
   allowAdminScope: boolean;
   /** ...and student:* grants for anyone whose role is not STUDENT (validateStudentScope). */
   allowStudentScope?: boolean;
+  /**
+   * Why the super admin permission can't change here, or null when it can. While set, nothing on
+   * this page grants or removes it, the whole Admin module included, and templates that carry it
+   * are locked: the API would refuse the save (403 SUPER_ADMIN_REQUIRED, or 400 for your own).
+   */
+  superAdminLock?: string | null;
+  /** Show the grants without letting them change. */
+  readOnly?: boolean;
 }) {
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -54,6 +65,11 @@ export function GrantsEditor({
       .filter(({ module, permissions }) => !needle || permissions.length > 0 || module.displayName.toLowerCase().includes(needle));
   }, [catalog, filter]);
 
+  // Every change goes through here, so the super admin permission stays as it was while locked.
+  function change(next: GrantSet) {
+    onChange(superAdminLock ? pinPermission(next, SUPER_ADMIN_PERMISSION, holdsDirectly(value, SUPER_ADMIN_PERMISSION)) : next);
+  }
+
   function isOn(permission: Permission): boolean {
     if (permission.group === "SHARED") return true;
     if (value.moduleKeys.includes(permission.moduleKey)) return !value.excludedPermissionKeys.includes(permission.key);
@@ -62,15 +78,15 @@ export function GrantsEditor({
 
   function setPermission(permission: Permission, on: boolean) {
     if (value.moduleKeys.includes(permission.moduleKey)) {
-      onChange({ ...value, excludedPermissionKeys: toggle(value.excludedPermissionKeys, permission.key, !on) });
+      change({ ...value, excludedPermissionKeys: toggle(value.excludedPermissionKeys, permission.key, !on) });
     } else {
-      onChange({ ...value, permissionKeys: toggle(value.permissionKeys, permission.key, on) });
+      change({ ...value, permissionKeys: toggle(value.permissionKeys, permission.key, on) });
     }
   }
 
   function setModule(module: CatalogModule, on: boolean) {
     const keys = new Set(module.permissions.map((p) => p.key));
-    onChange({
+    change({
       ...value,
       moduleKeys: toggle(value.moduleKeys, module.key, on),
       // Whole-module and per-permission state for the same module would be redundant; start clean.
@@ -95,13 +111,21 @@ export function GrantsEditor({
             {templates.map((t) => {
               const reason = t.permissionKeys.map(lockReason).find(Boolean);
               const locked = Boolean(reason);
+              const superLocked = Boolean(superAdminLock) && templateCarriesSuperAdmin(templates, t.permissionKeys, t.parentKey);
+              const checked = value.roleTemplateKeys.includes(t.key);
               return (
                 <Checkbox
                   key={t.key}
                   label={t.displayName}
-                  description={locked ? `Contains permissions for ${reason}` : t.description || t.key}
-                  checked={value.roleTemplateKeys.includes(t.key)}
-                  disabled={locked && !value.roleTemplateKeys.includes(t.key)}
+                  description={
+                    superLocked
+                      ? `Carries the super admin: ${superAdminLock}`
+                      : locked
+                        ? `Contains permissions for ${reason}`
+                        : t.description || t.key
+                  }
+                  checked={checked}
+                  disabled={readOnly || superLocked || (locked && !checked)}
                   onChange={(on) => onChange({ ...value, roleTemplateKeys: toggle(value.roleTemplateKeys, t.key, on) })}
                 />
               );
@@ -143,27 +167,38 @@ export function GrantsEditor({
                   {locked && !whole ? (
                     <Badge>{locked}</Badge>
                   ) : (
-                    <Checkbox label="Whole module" checked={whole} onChange={(on) => setModule(module, on)} />
+                    <Checkbox label="Whole module" checked={whole} disabled={readOnly} onChange={(on) => setModule(module, on)} />
                   )}
                 </div>
                 {expanded && (
                   <div className="grid gap-x-6 gap-y-2 bg-slate-50 px-9 py-3 sm:grid-cols-2">
-                    {permissions.map((p) => (
-                      <Checkbox
-                        key={p.key}
-                        checked={isOn(p)}
-                        disabled={p.group === "SHARED" || (Boolean(lockReason(p.key)) && !isOn(p))}
-                        onChange={(on) => setPermission(p, on)}
-                        label={
-                          <span className="inline-flex flex-wrap items-center gap-1.5">
-                            {p.displayName}
-                            {p.sensitive && <Badge tone="red">sensitive</Badge>}
-                            {p.group === "SHARED" && <Badge tone="blue">always on</Badge>}
-                          </span>
-                        }
-                        description={<code className="text-[11px]">{p.key}</code>}
-                      />
-                    ))}
+                    {permissions.map((p) => {
+                      const isSuper = p.key === SUPER_ADMIN_PERMISSION;
+                      return (
+                        <Checkbox
+                          key={p.key}
+                          checked={isOn(p)}
+                          disabled={
+                            readOnly || p.group === "SHARED" || (isSuper && Boolean(superAdminLock)) || (Boolean(lockReason(p.key)) && !isOn(p))
+                          }
+                          onChange={(on) => setPermission(p, on)}
+                          label={
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              {p.displayName}
+                              {isSuper && <Badge tone="amber">super admin</Badge>}
+                              {p.sensitive && <Badge tone="red">sensitive</Badge>}
+                              {p.group === "SHARED" && <Badge tone="blue">always on</Badge>}
+                            </span>
+                          }
+                          description={
+                            <>
+                              <code className="text-[11px]">{p.key}</code>
+                              {isSuper && superAdminLock && <span className="block text-amber-700">{superAdminLock}</span>}
+                            </>
+                          }
+                        />
+                      );
+                    })}
                     {permissions.length === 0 && <p className="text-xs text-slate-500">No permissions match the filter.</p>}
                   </div>
                 )}
