@@ -1,4 +1,5 @@
 import { apiBaseUrl, request, requestData, requestText } from "./client";
+import { getSession, setSession } from "./session";
 import type {
   AdminHealth,
   AdmissionsAnalytics,
@@ -47,8 +48,20 @@ export const login = (email: string, password: string) =>
 /** Answers 200 only to an admin (AdminController is @PreAuthorize("hasRole('ADMIN')")). */
 export const adminHealth = () => request<AdminHealth>("/admin/health");
 
-export const changePassword = (currentPassword: string, newPassword: string) =>
-  requestData<void>("/auth/change-password", { method: "POST", body: { currentPassword, newPassword } });
+/**
+ * The API ends every existing session, this one included, and answers with new tokens. They are
+ * stored here, or the next request would sign the admin out.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const fresh = await requestData<AuthenticationResponse | null>("/auth/change-password", {
+    method: "POST",
+    body: { currentPassword, newPassword },
+  });
+  const session = getSession();
+  if (session && fresh?.token) {
+    setSession({ ...session, token: fresh.token, refreshToken: fresh.refreshToken ?? session.refreshToken });
+  }
+}
 
 // ---- Institution (PublicInstitutionController, /api/public/institution) ----
 
